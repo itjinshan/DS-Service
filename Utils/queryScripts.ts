@@ -55,6 +55,8 @@ Respond with ONLY a single JSON object (no markdown fences, no commentary) match
 // (an intentional, minimal deviation from this file's usual convention).
 const NLU_FIELD_DEFINITIONS: Record<string, string> = {
     destination: '"destination": string or null   // a proper place name (city, region, or country) the traveler mentioned; null if none is mentioned',
+    destinationEn: '"destinationEn": string or null   // the same destination\'s standard English name (e.g. "Harbin" for 哈尔滨), whatever language the traveler wrote in; null if no destination is mentioned',
+    destinationZh: '"destinationZh": string or null   // the same destination\'s standard Simplified Chinese name (e.g. "哈尔滨" for Harbin, "里斯本" for Lisbon), whatever language the traveler wrote in; null if no destination is mentioned',
     duration: '"duration": number or null   // trip length in days, as an integer; null if not mentioned',
     numOfTravelers: '"numOfTravelers": number or null   // number of people traveling, as an integer; null if not mentioned',
     budget: '"budget": "budget" or "mid-range" or "luxury" or null   // the traveler\'s budget tier; null if not mentioned',

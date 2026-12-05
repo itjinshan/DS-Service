@@ -35,7 +35,7 @@ npm install
 
 ### Configure
 
-Create a `.env` file in the project root:
+Create a `.env` file (see `.env.example`) in the project root:
 
 ```
 PORT=8888
@@ -51,6 +51,16 @@ npm run dev
 ```
 
 This compiles the TypeScript source and runs it under `nodemon`, restarting on changes. The server listens on `PORT` (default `8888`).
+
+### Deploy
+
+```bash
+npm ci
+npm run build   # compiles TypeScript into build/
+npm start       # runs build/app.js
+```
+
+Set `PORT`, `MONGODB_URI`, `OPEN_ROUTER_DEEPSEEK_API_KEY` and `DEEPSEEK_JWT_SECRET` on the host (`.env.example` lists them). Only TBS's server calls this service, so it doesn't need to be reachable from browsers, and `DEEPSEEK_JWT_SECRET` must match TBS's. `GET /` answers without auth and works as a health check.
 
 ### Test
 

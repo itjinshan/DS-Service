@@ -8,14 +8,18 @@ const openai = new OpenAI({
 
 export interface DeepseekOptions {
   jsonMode?: boolean;
+  // Instructions sent as a system message ahead of `request`. Used by
+  // /nlu/converse, which keeps its rules apart from the traveler's text.
+  system?: string;
 }
 
 export default async function deepseek(request: string, options: DeepseekOptions = {}) {
   const completion = await openai.chat.completions.create({
     model: "deepseek/deepseek-v3.2",
     messages: [
+      ...(options.system ? [{ role: "system" as const, content: options.system }] : []),
       {
-        role: "user",
+        role: "user" as const,
         content: request
       }
     ],

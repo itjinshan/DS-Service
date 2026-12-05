@@ -3,6 +3,8 @@ import deepseek from '../Deepseek/deepseek';
 import { buildNluExtractionQuery, buildNameTranslationQuery } from '../Utils/queryScripts';
 import { parseExtractionResponse, parseNameTranslationResponse } from '../mappers/nluMapper';
 import { requireAuth } from '../Utils/auth';
+import { parseConverseRequest, buildConverseSystemPrompt, buildConverseUserPrompt } from '../Utils/converseQuery';
+import { parseConverseResponse } from '../mappers/converseMapper';
 
 const VALID_FIELDS = ['destination', 'destinationEn', 'destinationZh', 'duration', 'numOfTravelers', 'budget', 'pace', 'transportMode', 'arrivalPoint', 'arrivalPointEn', 'departurePoint', 'departurePointEn', 'startDate', 'yesno', 'dayNumber', 'targetSpotHint', 'replacementCategory'];
 
@@ -84,6 +86,40 @@ router.post("/translate-names", requireAuth, async (req: Request, res: Response)
             } catch (err) {
                 console.error("Error translating names with deepseek:", err);
                 res.status(502).send("Failed to translate names");
+            }
+            break;
+        }
+        case "chatgpt":
+            res.status(501).send("chatgpt data source is not implemented yet");
+            break;
+        default:
+            res.status(400).send("Invalid data source");
+    }
+});
+
+// One trip-intake chat turn: the assistant's reply plus the trip details the
+// traveler gave, from one LLM call. TBS validates the details again and does
+// the place lookups; see the API Contract in CLAUDE.md.
+router.post("/converse", requireAuth, async (req: Request, res: Response) => {
+    const { ds } = req.body;
+    const { input, error } = parseConverseRequest(req.body);
+    if (!input) {
+        res.status(400).send(error);
+        return;
+    }
+
+    switch (ds) {
+        case "deepseek": {
+            try {
+                const today = new Date().toISOString().slice(0, 10);
+                const llmResponse = await deepseek(buildConverseUserPrompt(input, today), {
+                    jsonMode: true,
+                    system: buildConverseSystemPrompt(input.lang)
+                });
+                res.status(200).json(parseConverseResponse(llmResponse.content ?? "", input.candidates.length));
+            } catch (err) {
+                console.error("Error running the intake conversation with deepseek:", err);
+                res.status(502).send("Failed to continue the conversation");
             }
             break;
         }

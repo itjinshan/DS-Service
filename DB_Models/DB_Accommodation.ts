@@ -2,7 +2,9 @@ import mongoose, { Document, Schema, Types } from 'mongoose';
 
 export interface IAccommodation extends Document {
     Name: string;
+    NameZh?: string;
     Address: string;
+    AddressZh?: string;
     City: Types.ObjectId;
     Latitude: number;
     Longitude: number;
@@ -16,9 +18,17 @@ const AccommodationSchema = new Schema<IAccommodation>({
         type: String,
         required: true
     },
+    // Chinese counterparts, sourced in the same LLM call. Absent on
+    // lodgings saved before they existed; consumers fall back to Name/Address.
+    NameZh: {
+        type: String
+    },
     Address: {
         type: String,
         required: true
+    },
+    AddressZh: {
+        type: String
     },
     City: {
         type: Schema.Types.ObjectId,

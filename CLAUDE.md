@@ -204,7 +204,9 @@ Each `Accommodation` (a saved Mongoose document, so also carries the usual `_id`
 {
   _id: string,
   Name: string,
+  NameZh?: string,             // Chinese name, sourced in the same LLM call; absent on lodgings saved before it existed
   Address: string,
+  AddressZh?: string,          // address in Simplified Chinese, same call; absent on older lodgings
   City: ObjectId,              // ref to DestinationCity, NOT populated/expanded
   Latitude: number,
   Longitude: number,
@@ -231,7 +233,7 @@ Narrow, structured field extraction from a single chat message — replaces rege
 | `token` | string | yes | JWT, see Auth above |
 | `ds` | string | yes | data source selector: `"deepseek"` (implemented) or `"chatgpt"` (not implemented) |
 | `message` | string | yes | the traveler's chat message to extract fields from |
-| `fields` | string[] | yes | which fields to extract — must each be one of `destination`, `destinationEn`, `destinationZh`, `duration`, `numOfTravelers`, `budget`, `pace`, `transportMode`, `arrivalPoint`, `departurePoint`, `startDate`, `yesno`, `dayNumber`, `targetSpotHint`, `replacementCategory` |
+| `fields` | string[] | yes | which fields to extract — must each be one of `destination`, `destinationEn`, `destinationZh`, `duration`, `numOfTravelers`, `budget`, `pace`, `transportMode`, `arrivalPoint`, `arrivalPointEn`, `departurePoint`, `departurePointEn`, `startDate`, `yesno`, `dayNumber`, `targetSpotHint`, `replacementCategory` |
 | `context` | string | no | optional freeform hint about what's being asked, e.g. "whether the traveler already has accommodation booked" — most useful for `yesno`, which otherwise has no way to know what a bare "yes"/"no" is answering |
 
 - `400` plain text `"Missing required field: message"` if `message` is absent.
@@ -249,7 +251,26 @@ Narrow, structured field extraction from a single chat message — replaces rege
   }
 }
 ```
-Only the fields listed in the request's `fields` array are present in `extracted` — e.g. requesting `["destination"]` returns `{ extracted: { destination: "Tokyo" } }` or `{ extracted: { destination: null } }`, never the other fields. `dayNumber`/`targetSpotHint`/`replacementCategory` are for parsing an itinerary-edit instruction against an *existing* itinerary (e.g. "swap day 2's museum for something more outdoorsy") — added for TBS's Itinerary-page refinement chatbot (see TBS's `CLAUDE.md`); `replacementCategory`'s vocabulary matches `DestinationSpot`'s `Category` field above. `destinationEn`/`destinationZh` are the same destination's standard English and Simplified Chinese names regardless of the language the traveler wrote in ("哈尔滨" → `Harbin`/`哈尔滨`), so TBS can show the destination in either UI language; request them alongside `destination` to get all three from one LLM call. `startDate` is resolved to an absolute `YYYY-MM-DD` string even from a relative expression ("next Friday", "in two weeks") — whenever it's requested, `buildNluExtractionQuery()` appends a `Today's date: <YYYY-MM-DD>` line to the prompt as the anchor the LLM resolves it against; no other field needs this, so the line is otherwise omitted — added for TBS's profile-page trip history (see TBS's `CLAUDE.md`'s "Pending Tasks" section, "Build a profile management page"), which needs a trip's start date to sort it as past vs. upcoming.
+Only the fields listed in the request's `fields` array are present in `extracted` — e.g. requesting `["destination"]` returns `{ extracted: { destination: "Tokyo" } }` or `{ extracted: { destination: null } }`, never the other fields. `dayNumber`/`targetSpotHint`/`replacementCategory` are for parsing an itinerary-edit instruction against an *existing* itinerary (e.g. "swap day 2's museum for something more outdoorsy") — added for TBS's Itinerary-page refinement chatbot (see TBS's `CLAUDE.md`); `replacementCategory`'s vocabulary matches `DestinationSpot`'s `Category` field above. `arrivalPointEn`/`departurePointEn` are the standard English names of the arrival/departure places (TBS resolves the place itself through Amap, whose names are Chinese-only, and shows these in English mode); request them alongside `arrivalPoint`/`departurePoint` in the same call. `destinationEn`/`destinationZh` are the same destination's standard English and Simplified Chinese names regardless of the language the traveler wrote in ("哈尔滨" → `Harbin`/`哈尔滨`), so TBS can show the destination in either UI language; request them alongside `destination` to get all three from one LLM call. `startDate` is resolved to an absolute `YYYY-MM-DD` string even from a relative expression ("next Friday", "in two weeks") — whenever it's requested, `buildNluExtractionQuery()` appends a `Today's date: <YYYY-MM-DD>` line to the prompt as the anchor the LLM resolves it against; no other field needs this, so the line is otherwise omitted — added for TBS's profile-page trip history (see TBS's `CLAUDE.md`'s "Pending Tasks" section, "Build a profile management page"), which needs a trip's start date to sort it as past vs. upcoming.
+
+---
+
+#### `POST /nlu/translate-names`
+Translates a short list of place names (hotels, airports, stations, landmarks) into their standard names in one language, in **one** LLM call. No DB writes. **Called by TBS** for names that only exist in one language, e.g. Amap's Chinese-only hotel search results shown to an English-mode traveler.
+
+**Request body:**
+| field | type | required | notes |
+|---|---|---|---|
+| `token` | string | yes | JWT, see Auth above |
+| `ds` | string | yes | `"deepseek"` (implemented) or `"chatgpt"` (not implemented) |
+| `names` | string[] | yes | 1 to 20 non-empty names, each at most 200 characters |
+| `target` | string | yes | `"en"` or `"zh"` |
+
+- `400` plain text `"Missing required field: names"` if `names` is absent or empty; `"Invalid names: ..."` if there are more than 20, or one is empty, not a string or too long; `"Invalid target: must be 'en' or 'zh'"`.
+- `400` `"Invalid data source"` / `501` for `chatgpt`, as on the other routes.
+- `502` plain text `"Failed to translate names"` if the LLM call or JSON parse throws.
+
+**Success response — `200`:** `{ names: (string | null)[] }`, the same length and order as the request. An entry is `null` when the LLM gave nothing usable for it; keep the original name in that case.
 
 ## Pending Tasks
 

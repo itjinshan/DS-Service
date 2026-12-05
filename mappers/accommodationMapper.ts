@@ -3,7 +3,9 @@ import { findOrCreateCity } from '../Utils/cityLookup';
 
 export interface RawAccommodation {
     name: string;
+    nameZh?: string | null;
     address: string;
+    addressZh?: string | null;
     city: string;
     country: string;
     latitude: number;
@@ -36,7 +38,9 @@ export async function saveAccommodations(rawAccommodations: RawAccommodation[]):
         const city = await findOrCreateCity(raw.city, raw.country);
         const accommodation = await Accommodation.create({
             Name: raw.name,
+            NameZh: raw.nameZh || undefined,
             Address: raw.address,
+            AddressZh: raw.addressZh || undefined,
             City: city._id,
             Latitude: raw.latitude,
             Longitude: raw.longitude,

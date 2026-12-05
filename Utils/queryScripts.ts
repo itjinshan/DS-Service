@@ -36,7 +36,9 @@ Respond with ONLY a single JSON object (no markdown fences, no commentary) match
   "accommodations": [
     {
       "name": string,
+      "nameZh": string — the lodging's Chinese name (its official one if it has one, otherwise a natural Simplified Chinese rendering),
       "address": string,
+      "addressZh": string — the address in Simplified Chinese,
       "city": string,
       "country": string,
       "latitude": number,
@@ -64,12 +66,27 @@ const NLU_FIELD_DEFINITIONS: Record<string, string> = {
     transportMode: '"transportMode": "walking" or "public_transit" or "taxi" or "driving" or null   // how the traveler plans to get around the destination; null if not mentioned',
     arrivalPoint: '"arrivalPoint": string or null   // the named place (airport, train station, port, etc.) the traveler said they\'re arriving at/through/via; null if none is mentioned',
     departurePoint: '"departurePoint": string or null   // the named place (airport, train station, port, etc.) the traveler said they\'re departing from/via at the end of the trip; null if none is mentioned',
+    arrivalPointEn: '"arrivalPointEn": string or null   // the same arrival place\'s standard English name (e.g. "Yanji Chaoyangchuan International Airport" for 延吉机场), whatever language the traveler wrote in; null if no arrival place is mentioned',
+    departurePointEn: '"departurePointEn": string or null   // the same departure place\'s standard English name, whatever language the traveler wrote in; null if no departure place is mentioned',
     startDate: '"startDate": string (YYYY-MM-DD) or null   // the date the trip is planned to start, resolved to an absolute YYYY-MM-DD date even if the traveler gave a relative expression (e.g. "next Friday", "in two weeks") — use Today\'s date below as the anchor for resolving it; null if not mentioned',
     yesno: '"yesno": "yes" or "no" or null   // whether the traveler answered affirmatively or negatively; null if unclear',
     dayNumber: '"dayNumber": number or null   // the 1-based day number (Day 1, Day 2, etc.) the traveler is referring to; null if not mentioned',
     targetSpotHint: '"targetSpotHint": string or null   // a short description of which spot on that day the traveler wants replaced — its name, or a description like "the museum" or "the second stop"; null if not mentioned',
     replacementCategory: `"replacementCategory": ${SPOT_CATEGORY_LIST} or null   // the category of spot the traveler wants instead, mapped to the closest matching option even if they used different wording (e.g. "somewhere outdoorsy" -> "park"); null if the traveler didn't express a preference`
 };
+
+const TRANSLATION_LANGUAGE_NAMES: Record<string, string> = {
+    en: 'English',
+    zh: 'Simplified Chinese'
+};
+
+// /nlu/translate-names: one call for a short list of place names.
+export function buildNameTranslationQuery(names: string[], target: string): string {
+    const language = TRANSLATION_LANGUAGE_NAMES[target];
+    return `Give the standard ${language} name of each place below (hotels, airports, stations, landmarks). Use the name the place itself or major travel sites use in ${language} where one exists; otherwise translate it naturally. Keep the same order. Respond with ONLY a single JSON object (no markdown fences, no commentary) of the shape {"names": [string, ...]} with exactly ${names.length} entries.
+
+${names.map((name, i) => `${i + 1}. ${name}`).join('\n')}`;
+}
 
 export function buildNluExtractionQuery(message: string, fields: string[], context?: string): string {
     const fieldLines = fields
